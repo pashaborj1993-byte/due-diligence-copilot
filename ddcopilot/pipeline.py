@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .docs import load_corpus
 from .llm import ClaudeLLM, LLMError, get_llm
-from .retrieval import ClaudeReranker, HeuristicReranker, Hit, HybridIndex, fuse, tokenize
+from .retrieval import ClaudeReranker, HeuristicReranker, Hit, HybridIndex, fuse, stem, tokenize
 
 # The fixed checklist an analyst works through. Each item becomes one hybrid
 # search so the assessment draws evidence from every relevant document type.
@@ -115,10 +115,14 @@ class Copilot:
         allow = (lambda c: c.meta.get("doc_type") in doc_types) if doc_types else None
         queries = self.expand(query)
         hits = fuse([self.index.search(q, k=self.candidates, allow=allow) for q in queries], self.candidates)
+        # The LLM reranker judges against the analyst's own question; the
+        # heuristic one also scores term coverage of the expanded variants.
+        expanded = " ".join(queries)
         try:
-            return self.reranker.rerank(query, hits, k or self.top_k)
+            rq = query if isinstance(self.reranker, ClaudeReranker) else expanded
+            return self.reranker.rerank(rq, hits, k or self.top_k)
         except LLMError:
-            return HeuristicReranker().rerank(query, hits, k or self.top_k)
+            return HeuristicReranker().rerank(expanded, hits, k or self.top_k)
 
     # ------------------------------------------------------------------ Q&A
     def ask(self, question: str, doc_types: list[str] | None = None) -> dict:
@@ -206,7 +210,8 @@ ASSESSMENT_SCHEMA = {
 
 
 def expand_with_glossary(query: str) -> list[str]:
-    extra = [GLOSSARY[t] for t in tokenize(query) if t in GLOSSARY]
+    lookup = {stem(k): v for k, v in GLOSSARY.items()}
+    extra = list(dict.fromkeys(lookup[t] for t in tokenize(query) if t in lookup))
     return [query] + ([f"{query} {' '.join(extra)}"] if extra else [])
 
 

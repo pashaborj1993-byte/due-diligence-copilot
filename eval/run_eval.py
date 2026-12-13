@@ -45,7 +45,7 @@ def main():
         "hybrid (RRF)": lambda q: index.search(q, k=args.k),
         f"hybrid + {reranker.name} rerank": lambda q: reranker.rerank(q, index.search(q, k=20), args.k),
         f"+ query expansion + rerank": lambda q: reranker.rerank(
-            q, fuse([index.search(x, k=20) for x in expand_with_glossary(q)], 20), args.k),
+            " ".join(expand_with_glossary(q)), fuse([index.search(x, k=20) for x in expand_with_glossary(q)], 20), args.k),
     }
     print(f"{len(qs)} questions, {len(index.chunks)} chunks, k={args.k}\n")
     print(f"{'system':<32}{'hit@k':>8}{'MRR':>8}")

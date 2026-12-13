@@ -17,12 +17,22 @@ STOPWORDS = frozenset(
     """a an and are as at be but by for from has have how in is it its of on or
     that the their there this to was were what when where which who why will with
     does do did can could should would about into than then these those our we you
-    your i me my they them he she his her not no yes also any all""".split()
+    your i me my they them he she his her not no yes also any all before after""".split()
 )
 
 
+def stem(t: str) -> str:
+    """Minimal plural folding so 'vasopressors' matches 'vasopressor' and
+    'customers' matches 'customer'. Deliberately conservative."""
+    if len(t) > 4 and t.endswith("ies"):
+        return t[:-3] + "y"
+    if len(t) > 3 and t.endswith("s") and not t.endswith(("ss", "us", "is")) and not t[-2].isdigit():
+        return t[:-1]
+    return t
+
+
 def tokenize(text: str) -> list[str]:
-    return [t for t in TOKEN_RE.findall(text.lower()) if t not in STOPWORDS and len(t) > 1]
+    return [stem(t) for t in TOKEN_RE.findall(text.lower()) if t not in STOPWORDS and len(t) > 1]
 
 
 @dataclass

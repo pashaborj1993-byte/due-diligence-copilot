@@ -72,17 +72,17 @@ retrieved (hybrid BM25 + dense -> RRF -> rerank):
 
 ## Retrieval evaluation
 
-`python eval/run_eval.py` scores each retrieval stage on 15 labelled analyst questions, many of them deliberately worded differently from the documents ("Is there any pending litigation?" when the filing says "patent infringement claim"). Results on the bundled corpus, offline components, k = 3:
+`python eval/run_eval.py` scores each retrieval stage on 15 labelled analyst questions (`--k 1` for hit@1), many of them deliberately worded differently from the documents ("Is there any pending litigation?" when the filing says "patent infringement claim"). Results on the bundled corpus, offline components, k = 3:
 
-| System | hit@3 | MRR |
-|---|---|---|
-| BM25 only | 0.73 | 0.66 |
-| Dense only (local LSA) | 0.87 | 0.83 |
-| Hybrid (RRF) | 0.87 | 0.83 |
-| Hybrid + rerank | 0.87 | 0.83 |
-| **+ query expansion + rerank** | **0.93** | **0.87** |
+| System | hit@1 | hit@3 | MRR@3 |
+|---|---|---|---|
+| BM25 only | 0.60 | 0.80 | 0.70 |
+| Dense only (local LSA) | 0.73 | 0.87 | 0.80 |
+| Hybrid (RRF) | 0.67 | 0.87 | 0.77 |
+| Hybrid + rerank | 0.67 | 0.87 | 0.77 |
+| **+ query expansion + rerank** | **0.93** | **1.00** | **0.97** |
 
-BM25 alone misses every question with a vocabulary gap; expansion closes most of them. Run `python eval/run_eval.py --claude` to measure the Claude reranker on the same set, or set `EMBEDDER=fastembed` (`pip install ".[neural]"`) to swap in a neural embedding model. The corpus is small, so treat these numbers as a regression check rather than a benchmark.
+Fusion alone does not beat the better single retriever on this small corpus; the big gain comes from query expansion feeding the reranker, which closes the vocabulary gaps BM25 and LSA both miss. Run `python eval/run_eval.py --claude` to measure the Claude reranker on the same set, or set `EMBEDDER=fastembed` (`pip install ".[neural]"`) to swap in a neural embedding model. The corpus is small, so treat these numbers as a regression check rather than a benchmark.
 
 ## How Claude is used
 
