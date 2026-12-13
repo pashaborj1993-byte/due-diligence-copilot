@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "due-diligence-copilot"
+version = "0.1.0"
+description = "RAG copilot for M&A and credit due diligence: hybrid search, reranking, source-backed risk assessments on the Claude API."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "anthropic>=2.20",
+  "numpy>=1.26",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pydantic>=2",
+  "pypdf>=4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+neural = ["fastembed>=0.3"]
+
+[project.scripts]
+ddcopilot = "ddcopilot.cli:main"
+
+[tool.setuptools]
+packages = ["ddcopilot"]
+
+[tool.setuptools.package-data]
+ddcopilot = ["static/*"]

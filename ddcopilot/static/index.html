@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Due Diligence Copilot</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--muted:#5d6672;--line:#e3e6ea;--accent:#1f4e8c;--hi:#b42318;--md:#b54708;--lo:#3b7a57}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:20px 28px;border-bottom:1px solid var(--line);background:var(--card);display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px;margin:0}header small{color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;padding:20px 28px;max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+form{display:flex;gap:8px}input{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}button.sec{background:#e8edf5;color:var(--accent)}
+.chips{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;cursor:pointer;background:#fafbfc}
+h2{font-size:15px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px}
+.cite{font-size:12px;background:#eef3fb;color:var(--accent);border-radius:4px;padding:1px 5px;cursor:pointer;white-space:nowrap}
+.sev{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;color:#fff;margin-right:6px}.high{background:var(--hi)}.medium{background:var(--md)}.low{background:var(--lo)}
+.src{border-top:1px solid var(--line);padding:10px 0}.src.flash{background:#fff7d6}.src b{font-size:13px}
+.src pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,monospace;margin:6px 0 0;color:#2a2f36}
+.ranks{font-size:12px;color:var(--muted)}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+li{margin-bottom:8px}.check{border-left:4px solid var(--md);padding-left:10px}
+</style>
+</head>
+<body>
+<header><div><h1>AI Due Diligence Copilot</h1><small>Hybrid search (BM25 + dense, RRF) · reranking · source-backed analysis</small></div><small id="mode">…</small></header>
+<main>
+<section>
+  <div class="card">
+    <form id="ask"><input id="q" placeholder="Ask about the target company…" autocomplete="off"><button>Ask</button></form>
+    <div class="chips" id="chips"></div>
+    <div style="margin-top:12px"><button class="sec" id="assess">Generate full due-diligence assessment</button></div>
+  </div>
+  <div id="out"></div>
+</section>
+<aside><div class="card"><h2>Retrieved evidence</h2><div class="muted">Each passage shows its BM25 rank, dense rank and rerank score.</div><div id="sources"></div></div></aside>
+</main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const examples=["How close is net leverage to the covenant limit?","How dependent is Nordwerk on its largest customer?","What is driving the EBITDA margin decline?","What happens on a change of control?","How fast is the e-mobility market growing?"];
+examples.forEach(e=>{const c=document.createElement("span");c.className="chip";c.textContent=e;c.onclick=()=>{$("#q").value=e;run()};$("#chips").append(c)});
+fetch("/api/health").then(r=>r.json()).then(h=>$("#mode").textContent=`${h.mode} · ${h.chunks} chunks · ${h.embedder} · rerank: ${h.reranker}`);
+const cites=ids=>(ids||[]).map(i=>`<span class="cite" onclick="flash('${esc(i)}')">${esc(i)}</span>`).join(" ");
+function linkify(t){return esc(t).replace(/\[([\w.-]+#\d+)\]/g,(m,i)=>`<span class="cite" onclick="flash('${i}')">${i}</span>`)}
+function flash(id){const el=document.getElementById("s-"+id);if(!el)return;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1500)}
+function showSources(list){$("#sources").innerHTML=list.map(s=>`<div class="src" id="s-${esc(s.id)}"><b>${esc(s.id)}</b> <span class="muted">${esc(s.title)}</span>
+<div class="ranks">${s.bm25_rank!=null||s.dense_rank!=null?`bm25 #${s.bm25_rank??"–"} · dense #${s.dense_rank??"–"} · rerank ${s.rerank??"–"}`:esc(s.meta?.doc_type||"")}</div><pre>${esc(s.text)}</pre></div>`).join("")}
+async function post(url,body){$("#out").innerHTML='<div class="card muted">Working…</div>';const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
+async function run(){const q=$("#q").value.trim();if(!q)return;const r=await post("/api/ask",{question:q});
+$("#out").innerHTML=`<div class="card"><h2>${esc(r.question)}</h2><p>${linkify(r.answer)}</p><div class="muted">confidence: ${esc(r.confidence)} · mode: ${esc(r.mode)}</div><div style="margin-top:6px">${cites(r.citations)}</div></div>`;showSources(r.sources)}
+$("#ask").onsubmit=e=>{e.preventDefault();run()};
+$("#assess").onclick=async()=>{const r=await post("/api/assess",{});
+const items=(l)=>l.map(i=>`<li><span class="sev ${i.severity}">${i.severity.toUpperCase()}</span><b>${esc(i.title)}</b><br>${esc(i.detail)} ${cites(i.citations)}</li>`).join("");
+const checks=(r.computed_checks||[]).map(c=>`<div class="card check"><h2>Computed check: ${esc(c.name)} · ${esc(c.status.toUpperCase())}</h2>Reported ${esc(c.reported)} vs covenant max ${esc(c.covenant_max)} (headroom ${esc(c.headroom)}). ${esc(c.detail)} ${cites(c.citations)}</div>`).join("");
+$("#out").innerHTML=`<div class="card"><h2>Executive summary</h2><p>${esc(r.executive_summary)}</p><div class="muted">mode: ${esc(r.mode)} · citation check removed ${r.citation_check.removed} unsupported items</div></div>${checks}
+<div class="card"><h2>Key metrics</h2><table><tr><th>Metric</th><th>Value</th><th>Period</th><th>Source</th></tr>${r.key_metrics.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.value)}</td><td>${esc(m.period)}</td><td>${cites(m.citations)}</td></tr>`).join("")}</table></div>
+<div class="card"><h2>Risks</h2><ul>${items(r.risks)}</ul></div><div class="card"><h2>Opportunities</h2><ul>${items(r.opportunities)}</ul></div>
+<div class="card"><h2>Open questions</h2><ul>${r.open_questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul></div>`;
+showSources(Object.values(r.sources))};
+</script>
+</body></html>
